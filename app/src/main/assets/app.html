@@ -201,9 +201,9 @@ body.dragging #grid .wrap{transition:none!important}
 .ghost-tip{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));
   transform:translateX(-50%) translateY(8px) scale(.96);z-index:130;
   pointer-events:none;opacity:0;transition:opacity .12s ease,transform .12s ease;
-  padding:7px 16px;border-radius:999px;background:rgba(24,24,28,.42);backdrop-filter:blur(8px);
-  -webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);
-  color:rgba(235,235,240,.72);font-size:12px;font-weight:900;letter-spacing:.2px;white-space:nowrap}
+  padding:7px 16px;border-radius:999px;background:rgba(24,24,28,.62);backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);
+  color:rgba(240,240,245,.92);font-size:12px;font-weight:900;letter-spacing:.2px;white-space:nowrap}
 .ghost-tip.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
 .empty{text-align:center;color:var(--muted);font-size:13px;padding:56px 20px;line-height:1.9}
 
@@ -310,9 +310,10 @@ body.dragging #grid .wrap{transition:none!important}
 
 <script>
 /* ===== 基础数据 ===== */
-const APP_VERSION="2.7";
-/* 更新信息 JSON：与自律 OS 相同规则，raw 与 jsDelivr 双源同时拉取，取版本较新的 */
+const APP_VERSION="2.8";
+/* 更新信息 JSON：raw / GitHub API / jsDelivr 三源同时拉取，取版本较新的，避免单源缓存滞后 */
 const UPDATE_JSON_URL="https://raw.githubusercontent.com/bsssst99-collab/Sound/main/version.json";
+const UPDATE_JSON_URL_API="https://api.github.com/repos/bsssst99-collab/Sound/contents/version.json";
 const UPDATE_JSON_URL_FB="https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/version.json";
 const SOUNDS=[
   {id:'wind',name:'风声',cat:'nature',strip:'#4D7259'},
@@ -1180,24 +1181,46 @@ function showUpdModal(j){
   $('updMask').style.display="flex";
 }
 function closeUpdModal(){if(_updBusy)return;$('updMask').style.display="none"}
+function decodeB64utf8(s){
+  const bin=atob(String(s).replace(/\s/g,''));
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  try{return new TextDecoder('utf-8').decode(bytes)}catch(e){return decodeURIComponent(escape(bin))}
+}
 /* silent=true 为冷启动静默检查：仅发现新版时弹窗；手动检查时提示已是最新版或失败 */
 async function checkUpdate(silent){
   let j=null;
   try{
-    const pick=async url=>{try{const r=await fetch(url+"?t="+Date.now(),{cache:"no-store"});return await r.json()}catch(e){return null}};
-    const [a,b]=await Promise.all([pick(UPDATE_JSON_URL),pick(UPDATE_JSON_URL_FB)]);
-    // 两个源都拉，取版本较新的，避免单一 CDN 缓存滞后导致检测不到更新
-    j=a&&b?(compareVer(a.version,b.version)>=0?a:b):(a||b);
+    const pick=async(url,parse)=>{
+      const ctl=typeof AbortController!=='undefined'?new AbortController():null;
+      const opt={cache:"no-store"};if(ctl)opt.signal=ctl.signal;
+      const t=setTimeout(()=>{if(ctl)ctl.abort()},8000);   // 单源最多等 8s，避免弱网时一直挂起
+      try{
+        const r=await fetch(url+"?t="+Date.now(),opt);
+        if(r.ok===false)return null;
+        const data=await r.json();
+        return parse?parse(data):data;
+      }catch(e){return null}
+      finally{clearTimeout(t)}
+    };
+    const [a,c,b]=await Promise.all([
+      pick(UPDATE_JSON_URL),
+      pick(UPDATE_JSON_URL_API,d=>{try{return JSON.parse(decodeB64utf8(d.content))}catch(e){return null}}),
+      pick(UPDATE_JSON_URL_FB)
+    ]);
+    // 三源都拉，取版本较新的，避免 jsDelivr 对 main 分支长缓存导致检测不到更新
+    const list=[a,c,b].filter(x=>x&&x.version);
+    j=list.sort((x,y)=>compareVer(y.version,x.version))[0]||null;
   }catch(e){}
   if(!j||!j.version){if(!silent)toast("检查更新失败，请稍后再试");return}
   if(compareVer(j.version,APP_VERSION)>0)showUpdModal(j);
   else if(!silent)ghostTip("已是最新版本 v"+APP_VERSION,500);
 }
-/* XHR 实时进度下载 → base64 交给原生校验并调起安装；CDN 失败自动换 raw 源重试 */
+/* XHR 实时进度下载 → base64 交给原生校验并调起安装；raw 优先（jsDelivr 对 main 分支长缓存易取到旧包），失败自动换备用源 */
 function downloadUpdate(){
-  if(_updBusy||!_updMeta||!_updMeta.apkUrl)return;
+  if(_updBusy||!_updMeta||(!_updMeta.apkUrl&&!_updMeta.apkUrlRaw))return;
   const go=$('updGo');
-  const urls=[_updMeta.apkUrl,_updMeta.apkUrlRaw].filter(Boolean);
+  const urls=[_updMeta.apkUrlRaw,_updMeta.apkUrl].filter(Boolean);
   const giveUp=()=>{
     _updBusy=false;go.disabled=false;go.textContent="重试更新";
     toast("改用浏览器下载安装包");
@@ -1319,7 +1342,7 @@ $('pCover').src=DEFAULT_COVER;
   if(changed)saveMeta();
 })();
 renderTabs();renderGrid();renderTimerOpts();
-setTimeout(()=>{if(window.Native)checkUpdate(true)},1500);   /* 冷启动自动检查更新，发现新版弹窗 */
+setTimeout(()=>{if(window.Native)checkUpdate(true)},500);    /* 冷启动自动检查更新，发现新版弹窗 */
 </script>
 </body>
 </html>

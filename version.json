@@ -1,7 +1,7 @@
 {
-  "version": "2.7",
-  "versionCode": 10,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/dist/Sound-v2.7.apk",
-  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/Sound/main/dist/Sound-v2.7.apk",
-  "notes": "v2.7：检查更新无新版的幽灵弱通知移至屏幕下方；单击卡片立即有 300ms 缩放回弹反馈，再随播放出现描边，双击直接翻卡不受影响。"
+  "version": "2.8",
+  "versionCode": 11,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/dist/Sound-v2.8.apk",
+  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/Sound/main/dist/Sound-v2.8.apk",
+  "notes": "v2.8：冷启动检查更新提速至 0.5s；新增 GitHub API 实时源与 8s 超时，修复 CDN 缓存滞后导致检测不到新版、手动检查无反馈；幽灵弱通知对比度提高，安装包优先从 raw 下载。"
 }

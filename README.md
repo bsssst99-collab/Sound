@@ -59,7 +59,7 @@
 | 构建 | 无 Gradle，`build.sh` 直接调用 `aapt`、`javac`、`d8`、`zipalign`、`apksigner` |
 
 - 包名：`com.jingting.sound`
-- 版本：`2.7`（versionCode 10）
+- 版本：`2.8`（versionCode 11）
 - 最低系统：Android 7.0（API 24）；targetSdk 33
 - 字体：MiSans Heavy（Xiaomi，SIL OFL 1.1），见 `app/src/main/assets/fonts/`
 
@@ -138,6 +138,12 @@ adb install -r build/Sound.apk
 - `files/covers/`：封面图片（jpg）
 
 ## 更新日志
+
+### v2.8（versionCode 11）
+- 冷启动自动检查更新从 1.5s 提速到 0.5s
+- 更新检测改为 raw / GitHub API / jsDelivr 三源并行取最高版本，并为单源加 8s 超时：避免 jsDelivr 对 main 分支 12h 缓存滞后或弱网挂起导致「没弹窗、点检查更新也没反应」
+- 手动检查失败时明确提示「检查更新失败，请稍后再试」；无新版仍为 0.5s 幽灵弱通知，可读性适度提高
+- 安装包下载改为 raw 优先、jsDelivr 兜底，避免取到 CDN 缓存里的旧 APK
 
 ### v2.7（versionCode 10）
 - 检查更新无新版的 0.5s 幽灵弱通知移到屏幕下方（播放器上方），不再出现在上半屏
