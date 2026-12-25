@@ -33,8 +33,8 @@ public class FileProviderLite extends ContentProvider {
     public ParcelFileDescriptor openFile(Uri uri, String mode)
             throws java.io.FileNotFoundException {
         File f = fileOf(uri);
-        return ParcelFileDescriptor.open(f,
-                ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE);
+        if (!f.exists()) throw new java.io.FileNotFoundException(f.getAbsolutePath());
+        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override

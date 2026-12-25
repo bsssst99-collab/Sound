@@ -59,7 +59,7 @@
 | 构建 | 无 Gradle，`build.sh` 直接调用 `aapt`、`javac`、`d8`、`zipalign`、`apksigner` |
 
 - 包名：`com.jingting.sound`
-- 版本：`2.5`（versionCode 8）
+- 版本：`2.6`（versionCode 9）
 - 最低系统：Android 7.0（API 24）；targetSdk 33
 - 字体：MiSans Heavy（Xiaomi，SIL OFL 1.1），见 `app/src/main/assets/fonts/`
 
@@ -138,6 +138,14 @@ adb install -r build/Sound.apk
 - `files/covers/`：封面图片（jpg）
 
 ## 更新日志
+
+### v2.6（versionCode 9）
+- 修复点击卡片播放时先闪出半透明灰色细描边、再逐渐变成 4px 近白色粗描边：移除卡片 `box-shadow` 淡入过渡，选中描边首帧即以完整 4px 呈现；长按浮起阴影过渡保留
+- 修复多选导入音频时只有第一首进入点 `+` 所在分类、其余落入「我的」：按导入队列为每个文件保留目标分类
+- 修复取消选封面后残留的待写入卡片 id 可能把下次选图写到旧卡片
+- 修复音频焦点恢复后可能覆盖用户手动暂停状态的问题
+- 修复删除卡片补位动画结束后内联 `transition` 残留，使后续长按浮起动画恢复为 0.16s
+- 更新包 FileProvider 改为只读打开，避免以可写/自动创建模式暴露安装包
 
 ### v2.5（versionCode 8）
 - 修复播放过程中双击任一卡片会打断当前播放：单击的播放/停止动作推迟到 320ms 双击判定窗口之后执行，双击只打开翻卡编辑，不触碰播放服务

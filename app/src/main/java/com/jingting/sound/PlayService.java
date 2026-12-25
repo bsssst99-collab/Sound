@@ -153,9 +153,11 @@ public class PlayService extends Service {
             mediaSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
             mediaSession.setCallback(new MediaSession.Callback() {
                 @Override public void onPlay() {
+                    focusPaused = false;
                     if (!tracks.isEmpty() && paused) togglePause();
                 }
                 @Override public void onPause() {
+                    focusPaused = false;
                     if (!tracks.isEmpty() && !paused) togglePause();
                 }
                 @Override public void onStop() { stopAll(); }
@@ -201,6 +203,7 @@ public class PlayService extends Service {
             float vol = intent.getFloatExtra(EXTRA_VOLUME, -1f);
             if (id != null && vol >= 0) setTrackVolume(id, vol);
         } else if (ACTION_PAUSE.equals(act)) {
+            focusPaused = false;   // 用户主动暂停/继续后，不再由焦点恢复自动续播
             togglePause();
         } else if (ACTION_TIMER.equals(act)) {
             timerMinutes = intent.getIntExtra(EXTRA_MINUTES, 30);

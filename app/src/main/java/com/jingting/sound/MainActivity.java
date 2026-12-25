@@ -165,7 +165,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (res != RESULT_OK || data == null) return;
+        if (res != RESULT_OK || data == null) {
+            // 取消选图时清掉待写入的卡片 id，避免影响下一次更换封面
+            if (req == REQ_IMAGE) {
+                pendingCoverFor = null;
+                getSharedPreferences(UI_PREF, MODE_PRIVATE).edit().remove("pending_cover_id").apply();
+            }
+            return;
+        }
 
         if (req == REQ_FILE) {
             List<Uri> uris = new ArrayList<>();

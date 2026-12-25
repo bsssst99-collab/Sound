@@ -64,8 +64,8 @@ body.has-player{--main-pb:108px}   /* 播放器悬浮时给列表留出底部空
 /* 添加卡片 */
 .add-card{display:flex;align-items:center;justify-content:center;background:#141414;color:#4a4a4a}
 .add-card svg{width:32px;height:32px;fill:none;stroke:#4a4a4a;stroke-width:3;stroke-linecap:round}
-/* 选中描边淡入（避免双击回滚时突兀闪动） */
-.wrap{transition:transform .42s cubic-bezier(.22,1,.36,1),box-shadow .16s ease}
+/* 选中描边直接以 4px 呈现，不做由细到粗的淡入，避免点击播放瞬间闪出灰色细边 */
+.wrap{transition:transform .42s cubic-bezier(.22,1,.36,1)}
 /* 长按浮起 / 拖动占位 / 跟随手指的幽灵卡 */
 .wrap.lifting{transform:scale(1.04);box-shadow:0 10px 26px rgba(0,0,0,.6);z-index:6;transition:transform .16s ease,box-shadow .16s ease}
 .wrap.drag-src{visibility:hidden}
@@ -309,7 +309,7 @@ body.dragging #grid .wrap{transition:none!important}
 
 <script>
 /* ===== 基础数据 ===== */
-const APP_VERSION="2.5";
+const APP_VERSION="2.6";
 /* 更新信息 JSON：与自律 OS 相同规则，raw 与 jsDelivr 双源同时拉取，取版本较新的 */
 const UPDATE_JSON_URL="https://raw.githubusercontent.com/bsssst99-collab/Sound/main/version.json";
 const UPDATE_JSON_URL_FB="https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/version.json";
@@ -992,6 +992,7 @@ function renderGridWithFlip(){
     w.style.transition='none';w.style.transform='translate('+dx+'px,'+dy+'px)';
     void w.offsetWidth;   // 强制回流，确保起始位移生效
     w.style.transition='transform .42s cubic-bezier(.22,1,.36,1)';w.style.transform='none';
+    setTimeout(()=>{w.style.transition='';w.style.transform=''},450);
   });
 }
 function deleteFlip(){
@@ -1051,19 +1052,23 @@ window.onImagePicked=function(dataUrl,coverId){
 };
 
 /* ===== 新增自定义音频：只能落到「我的」分类（原生后台线程导入 + 回调） ===== */
+/* 多选导入会连续触发多次 onPicked，按队列为每个文件保留点 + 时所在分类 */
+let pendingCats=[];
 window.onPicked=function(uri,name){
-  try{Native.importAudioAsync(uri,name)}catch(e){toast('导入失败')}
+  pendingCats.push(pendingCat||'custom');
+  try{Native.importAudioAsync(uri,name)}catch(e){pendingCats.pop();toast('导入失败')}
 };
 window.onImported=function(jsonStr){
   let item=null;try{item=JSON.parse(jsonStr)}catch(e){}
-  if(!item){toast('导入失败，请换一个音频文件');return}
+  if(!item){pendingCats.shift();toast('导入失败，请换一个音频文件');return}
   if(item.error){
+    pendingCats.shift();
     const m={format:'不是有效的音频文件',size:'文件超过 60MB，太大了',empty:'这个文件是空的',io:'读取文件失败'};
     toast(m[item.error]||'导入失败');return;
   }
   if(item.cover){covers[item.id]=item.cover;try{Native.setCover(item.id,item.cover)}catch(e){}}
   else{covers[item.id]=makePlaceholderCover(item.name);try{Native.setCover(item.id,covers[item.id])}catch(e){}}
-  const tc=pendingCat||'custom';pendingCat=null;
+  const tc=pendingCats.shift()||pendingCat||'custom';
   if(tc!=='custom'){meta[item.id]=meta[item.id]||{};meta[item.id].cat=tc;saveMeta()}   // 归属分类存 meta（原生 customs 不存 cat）
   item.cat=tc;customs.push(item);cat=tc;
   if(item.cover){
