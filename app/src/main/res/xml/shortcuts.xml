@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="campfire" android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_fire_short"
+        android:shortcutLongLabel="@string/sc_fire_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.jingting.sound"
+            android:targetClass="com.jingting.sound.MainActivity">
+            <extra android:name="play" android:value="campfire" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="rain" android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_rain_short"
+        android:shortcutLongLabel="@string/sc_rain_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.jingting.sound"
+            android:targetClass="com.jingting.sound.MainActivity">
+            <extra android:name="play" android:value="rain-window" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="river" android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_river_short"
+        android:shortcutLongLabel="@string/sc_river_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.jingting.sound"
+            android:targetClass="com.jingting.sound.MainActivity">
+            <extra android:name="play" android:value="river" />
+        </intent>
+    </shortcut>
+</shortcuts>

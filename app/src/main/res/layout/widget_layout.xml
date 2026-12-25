@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:padding="10dp">
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingBottom="6dp">
+        <TextView android:text="Sound" android:textSize="13sp" android:textStyle="bold"
+            android:textColor="#B87CCA" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" />
+        <TextView android:id="@+id/wstop" android:text="停止" android:textSize="11sp"
+            android:textColor="#B87CCA" android:padding="4dp"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <TextView android:id="@+id/w1" android:text="篝火" android:textSize="13sp" android:textStyle="bold"
+            android:textColor="#E3C0C0" android:gravity="center" android:layout_weight="1"
+            android:layout_width="0dp" android:layout_height="match_parent" android:background="@drawable/wbtn_fire" />
+        <TextView android:id="@+id/w2" android:text="雨声" android:textSize="13sp" android:textStyle="bold"
+            android:textColor="#B9D3C2" android:gravity="center" android:layout_weight="1"
+            android:layout_width="0dp" android:layout_height="match_parent" android:background="@drawable/wbtn_rain"
+            android:layout_marginStart="6dp" />
+        <TextView android:id="@+id/w3" android:text="溪流" android:textSize="13sp" android:textStyle="bold"
+            android:textColor="#B4D1DA" android:gravity="center" android:layout_weight="1"
+            android:layout_width="0dp" android:layout_height="match_parent" android:background="@drawable/wbtn_river"
+            android:layout_marginStart="6dp" />
+        <TextView android:id="@+id/w4" android:text="海浪" android:textSize="13sp" android:textStyle="bold"
+            android:textColor="#B9C9D0" android:gravity="center" android:layout_weight="1"
+            android:layout_width="0dp" android:layout_height="match_parent" android:background="@drawable/wbtn_waves"
+            android:layout_marginStart="6dp" />
+    </LinearLayout>
+</LinearLayout>

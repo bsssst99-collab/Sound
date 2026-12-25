@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sound</string>
+    <string name="sc_fire_short">篝火</string>
+    <string name="sc_fire_long">播放篝火</string>
+    <string name="sc_rain_short">雨声</string>
+    <string name="sc_rain_long">播放雨声</string>
+    <string name="sc_river_short">溪流</string>
+    <string name="sc_river_long">播放溪流</string>
+    <string name="widget_label">Sound</string>
+</resources>

@@ -1,0 +1,14 @@
+# 构建产物
+/build/
+*.apk
+*.idsig
+
+# IDE / 本地环境
+.idea/
+*.iml
+.gradle/
+local.properties
+
+# 系统文件
+.DS_Store
+Thumbs.db
