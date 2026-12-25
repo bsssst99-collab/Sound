@@ -82,6 +82,8 @@ body.has-player{--main-pb:108px}   /* 播放器悬浮时给列表留出底部空
 .tab.hot{color:var(--purple)}
 .tab.hot sup{color:var(--purple)}
 body.dragging main{touch-action:none}
+/* 拖动期间禁用卡片自身的 transform 过渡，避免与 FLIP 重排动画互相打断导致闪烁 */
+body.dragging #grid .wrap{transition:none!important}
 
 /* 底部装饰文字（仅“全部”）—— 按设计图像素级复刻：1024宽→393 比例 .382 */
 .footer{display:none;flex-direction:column;align-items:center;text-align:center;
@@ -196,6 +198,27 @@ body.dragging main{touch-action:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
 .toast .act{background:none;border:none;font:inherit;color:#7b3f8f;font-weight:900;cursor:pointer;padding:0}
 .empty{text-align:center;color:var(--muted);font-size:13px;padding:56px 20px;line-height:1.9}
+
+/* ===== 版本更新弹窗（与自律 OS 规则一致） ===== */
+.umask{position:fixed;inset:0;background:rgba(0,0,0,.82);backdrop-filter:blur(10px);z-index:120;
+  display:none;align-items:center;justify-content:center;padding:26px}
+.ucard{width:100%;max-width:340px;background:#17171a;border:1px solid #303036;border-radius:22px;
+  padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.ucard .ut{font-size:17px;font-weight:900;color:var(--txt);letter-spacing:.3px}
+.ucard .ut b{color:var(--purple)}
+.ucard .un{margin:12px 0 16px;font-size:12.5px;line-height:1.75;color:#999;
+  max-height:180px;overflow:auto;white-space:pre-wrap;font-weight:900}
+.uprog{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.uprog .ubar{flex:1;height:6px;border-radius:3px;background:#303036;overflow:hidden}
+.uprog .ubar i{display:block;height:100%;width:0%;background:var(--purple);border-radius:3px;transition:width .2s}
+.uprog span{font-size:11px;color:#999;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.ubtns{display:flex;gap:10px}
+.ubtn{flex:1;height:42px;border-radius:14px;border:0;font-size:14px;font-weight:900;
+  font-family:inherit;cursor:pointer;transition:transform .15s}
+.ubtn:active{transform:scale(.97)}
+.ubtn.ghost{background:#232327;color:#999}
+.ubtn.primary{background:var(--purple);color:#18131c}
+.ubtn:disabled{opacity:.55}
 </style>
 </head>
 <body>
@@ -238,23 +261,22 @@ body.dragging main{touch-action:none}
   <div style="margin:22px 0 12px;font-size:11px;color:#777;letter-spacing:1px;font-weight:900">默认定时</div>
   <div class="timer-opts" id="timerOpts"></div>
   <div class="field"><button class="fbtn" id="openBreath">睡前呼吸引导</button></div>
-  <div class="field"><button class="fbtn" id="aboutBtn">关于 Sound</button></div>
+  <div class="field"><button class="fbtn" id="updateBtn">检查更新</button></div>
   <button class="done" id="setDone">完成</button>
 </div></div>
 
-<!-- 关于弹层 -->
-<div class="overlay" id="aboutOverlay"><div class="sheet">
-  <div class="sheet-grab"></div>
-  <h2>Sound</h2>
-  <div class="info-card" style="margin-top:16px">
-    <b>2026 @MOSES</b><br>
-    A white noise app that accompanies you to sleep.<br><br>
-    默认定时 30 分钟，结束前渐弱；底层无缝交叉淡化循环。<br>
-    双击卡片可修改名称与封面，或删除声音。<br><br>
-    字体：MiSans Heavy（Xiaomi，SIL OFL 1.1）
+<!-- 版本更新弹层 -->
+<div class="umask" id="updMask">
+  <div class="ucard">
+    <div class="ut">发现新版本 <b id="updVer"></b></div>
+    <div class="un" id="updNotes"></div>
+    <div class="uprog" id="updProgWrap" style="display:none"><div class="ubar"><i id="updBar"></i></div><span id="updPct">0%</span></div>
+    <div class="ubtns">
+      <button class="ubtn ghost" id="updLater">暂不更新</button>
+      <button class="ubtn primary" id="updGo">立即更新</button>
+    </div>
   </div>
-  <button class="done" id="aboutDone">完成</button>
-</div></div>
+</div>
 
 <!-- 呼吸引导弹层 -->
 <div class="overlay" id="breathOverlay"><div class="sheet">
@@ -279,6 +301,10 @@ body.dragging main{touch-action:none}
 
 <script>
 /* ===== 基础数据 ===== */
+const APP_VERSION="2.4";
+/* 更新信息 JSON：与自律 OS 相同规则，raw 与 jsDelivr 双源同时拉取，取版本较新的 */
+const UPDATE_JSON_URL="https://raw.githubusercontent.com/bsssst99-collab/Sound/main/version.json";
+const UPDATE_JSON_URL_FB="https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/version.json";
 const SOUNDS=[
   {id:'wind',name:'风声',cat:'nature',strip:'#4D7259'},
   {id:'waves',name:'海浪',cat:'nature',strip:'#374246'},
@@ -589,7 +615,7 @@ function bindGrid(){
 }
 
 /* ===== 长按浮起：松手=编辑；拖动=排序；拖到顶部分类=换组 ===== */
-let dragScrollRaf=0,dragPx=0,dragPy=0;
+let dragScrollRaf=0,dragTrackRaf=0,dragPx=0,dragPy=0;
 function dragScrollLoop(){
   if(!drag){dragScrollRaf=0;return}
   const mn=document.querySelector('main'),mr=mn.getBoundingClientRect(),t=$('tabs').getBoundingClientRect().bottom+16;
@@ -615,18 +641,35 @@ function liftStart(id,w,x,y){
   window.addEventListener('mouseup',dragEnd);
   if(!meta.__dragHint){meta.__dragHint=1;saveMeta();toast('拖动卡片可排序，拖到上方分类可换组',{dur:2600})}
 }
+/* FLIP 重排：先取消上一次未结束的动画，再从「当前视觉位置」平滑过渡到新布局。
+   旧实现用 setTimeout(300) 清理内联样式，快速拖动时会把新动画半途清掉，
+   且新 FLIP 会丢掉尚未走完的 transform 进度，导致其它卡片偶尔跳位/闪烁。 */
 function flipReorder(fn){
-  const grid=$('grid'),before=new Map();
-  grid.querySelectorAll('.wrap[data-id]').forEach(x=>before.set(x,x.getBoundingClientRect()));
+  const grid=$('grid'),items=[...grid.querySelectorAll('.wrap[data-id]')],before=new Map();
+  items.forEach(x=>before.set(x,x.getBoundingClientRect()));
+  items.forEach(x=>{
+    if(x._flipAnim){try{x._flipAnim.cancel()}catch(e){}x._flipAnim=null}
+    if(x._flipTimer){clearTimeout(x._flipTimer);x._flipTimer=0}
+    x.style.transition='none';x.style.transform='none';
+  });
   fn();
-  grid.querySelectorAll('.wrap[data-id]').forEach(x=>{
+  items.forEach(x=>{
     const b=before.get(x);if(!b)return;
     const n=x.getBoundingClientRect(),dx=b.left-n.left,dy=b.top-n.top;
     if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
-    x.style.transition='none';x.style.transform='translate('+dx+'px,'+dy+'px)';
-    void x.offsetWidth;
-    x.style.transition='transform .26s cubic-bezier(.22,1,.36,1)';x.style.transform='none';
-    setTimeout(()=>{x.style.transition='';x.style.transform=''},300);
+    const tr='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)';
+    if(typeof x.animate==='function'){
+      const anim=x.animate([{transform:tr},{transform:'translate(0,0)'}],
+        {duration:260,easing:'cubic-bezier(.22,1,.36,1)'});
+      x._flipAnim=anim;
+      const done=()=>{if(x._flipAnim===anim)x._flipAnim=null};
+      anim.onfinish=done;anim.oncancel=done;
+    }else{
+      x.style.transform=tr;
+      void x.offsetWidth;
+      x.style.transition='transform .26s cubic-bezier(.22,1,.36,1)';x.style.transform='none';
+      x._flipTimer=setTimeout(()=>{x.style.transition='';x.style.transform='';x._flipTimer=0},300);
+    }
   });
 }
 function dragMove(ev){
@@ -651,7 +694,8 @@ function dragMove(ev){
   drag.ghost.style.top=(p.y-drag.offY)+'px';
   dragPx=p.x;dragPy=p.y;
   if(!dragScrollRaf)dragScrollRaf=requestAnimationFrame(dragScrollLoop);   // 靠近列表上下边缘自动滚动
-  dragTrack(p.x,p.y);
+  // 每帧最多重排一次，避免高频 touchmove 连续打断 FLIP 动画
+  if(!dragTrackRaf)dragTrackRaf=requestAnimationFrame(()=>{dragTrackRaf=0;if(drag)dragTrack(dragPx,dragPy)});
 }
 function dragTrack(x,y){
   const tabsEl=$('tabs'),tr=tabsEl.getBoundingClientRect();
@@ -690,23 +734,25 @@ function dragTrack(x,y){
     dragTipShow(null);
   }
   const grid=$('grid'),w=drag.w,add=$('addCard');
+  // 源卡片 visibility:hidden 后不参与命中测试，但布局矩形仍有效：
+  // 手指仍在自己原位时直接跳过，避免与相邻卡片反复插前插后造成闪烁
+  const wr=w.getBoundingClientRect();
+  if(x>=wr.left&&x<=wr.right&&y>=wr.top&&y<=wr.bottom)return;
+  const moveW=ref=>{if(ref!==w&&ref!==w.nextSibling)flipReorder(()=>grid.insertBefore(w,ref))};
   let el=null;
   try{el=document.elementFromPoint(x,y)}catch(e){}
   const hit=el&&el.closest?el.closest('.wrap[data-id],#addCard'):null;
   if(hit===w)return;
-  if(hit&&hit.id==='addCard'){
-    if(w.nextSibling!==hit)flipReorder(()=>grid.insertBefore(w,hit));
-    return;
-  }
+  if(hit&&hit.id==='addCard'){moveW(hit);return}
   if(hit&&hit.dataset&&hit.dataset.id){
     const b=hit.getBoundingClientRect();
     const after=y>b.top+b.height*0.5;
-    flipReorder(()=>{if(after)grid.insertBefore(w,hit.nextSibling);else grid.insertBefore(w,hit)});
+    moveW(after?hit.nextSibling:hit);
     return;
   }
   // 空白处：按最近卡片判断插到其前/后
   const cards=[...grid.querySelectorAll('.wrap[data-id]')].filter(c=>c!==w);
-  if(!cards.length){if(add)flipReorder(()=>grid.insertBefore(w,add));return}
+  if(!cards.length){if(add)moveW(add);return}
   let best=null,bd=1e9;
   for(const c of cards){
     const b=c.getBoundingClientRect();
@@ -715,15 +761,14 @@ function dragTrack(x,y){
   }
   if(best&&bd<best.b.width*1.1){
     const after=y>(best.b.top+best.b.height*0.5);
-    flipReorder(()=>{if(after)grid.insertBefore(w,best.c.nextSibling);else grid.insertBefore(w,best.c)});
-  }else if(add&&w.nextSibling!==add){
-    flipReorder(()=>grid.insertBefore(w,add));
-  }
+    moveW(after?best.c.nextSibling:best.c);
+  }else if(add){moveW(add)}
 }
 function dragEnd(){
   if(!drag)return;
   const d=drag;
   dragEndAt=Date.now();
+  if(dragTrackRaf){cancelAnimationFrame(dragTrackRaf);dragTrackRaf=0}
   window.removeEventListener('touchmove',dragMove);
   window.removeEventListener('touchend',dragEnd);
   window.removeEventListener('touchcancel',dragEnd);
@@ -756,6 +801,7 @@ function commitOrder(k){
 function cancelDrag(){
   if(!drag)return;
   const d=drag;
+  if(dragTrackRaf){cancelAnimationFrame(dragTrackRaf);dragTrackRaf=0}
   window.removeEventListener('touchmove',dragMove);
   window.removeEventListener('touchend',dragEnd);
   window.removeEventListener('touchcancel',dragEnd);
@@ -1089,11 +1135,95 @@ function renderTimerOpts(){
 $('menuBtn').onclick=()=>{renderTimerOpts();$('setOverlay').classList.add('show')};
 $('setDone').onclick=()=>closeAll();
 $('setOverlay').onclick=e=>{if(e.target===$('setOverlay'))closeAll()};
-$('aboutBtn').onclick=()=>{closeAll();$('aboutOverlay').classList.add('show')};
-$('aboutDone').onclick=()=>closeAll();
-$('aboutOverlay').onclick=e=>{if(e.target===$('aboutOverlay'))closeAll()};
+$('updateBtn').onclick=()=>{closeAll();checkUpdate(false)};
 function closeAll(){document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show'))}
 $('openBreath').onclick=()=>{closeAll();$('breathOverlay').classList.add('show')};
+
+/* ===== 版本更新：与自律 OS 同一规则 —— raw / jsDelivr 双源检测，冷启动自动弹窗，进度条下载后原生覆盖安装 ===== */
+function compareVer(a,b){
+  const pa=String(a).split(".").map(n=>parseInt(n,10)||0);
+  const pb=String(b).split(".").map(n=>parseInt(n,10)||0);
+  for(let i=0;i<Math.max(pa.length,pb.length);i++){
+    const x=pa[i]||0,y=pb[i]||0;
+    if(x!==y)return x-y;
+  }
+  return 0;
+}
+let _updMeta=null,_updBusy=false;
+function showUpdModal(j){
+  _updMeta=j;_updBusy=false;
+  $('updVer').textContent="v"+j.version;
+  $('updNotes').textContent=j.notes||"";
+  $('updProgWrap').style.display="none";
+  $('updBar').style.width="0%";
+  $('updPct').textContent="0%";
+  const go=$('updGo');go.disabled=false;go.textContent="立即更新";
+  $('updMask').style.display="flex";
+}
+function closeUpdModal(){if(_updBusy)return;$('updMask').style.display="none"}
+/* silent=true 为冷启动静默检查：仅发现新版时弹窗；手动检查时提示已是最新版或失败 */
+async function checkUpdate(silent){
+  let j=null;
+  try{
+    const pick=async url=>{try{const r=await fetch(url+"?t="+Date.now(),{cache:"no-store"});return await r.json()}catch(e){return null}};
+    const [a,b]=await Promise.all([pick(UPDATE_JSON_URL),pick(UPDATE_JSON_URL_FB)]);
+    // 两个源都拉，取版本较新的，避免单一 CDN 缓存滞后导致检测不到更新
+    j=a&&b?(compareVer(a.version,b.version)>=0?a:b):(a||b);
+  }catch(e){}
+  if(!j||!j.version){if(!silent)toast("检查更新失败，请稍后再试");return}
+  if(compareVer(j.version,APP_VERSION)>0)showUpdModal(j);
+  else if(!silent)toast("当前已是最新版本 v"+APP_VERSION);
+}
+/* XHR 实时进度下载 → base64 交给原生校验并调起安装；CDN 失败自动换 raw 源重试 */
+function downloadUpdate(){
+  if(_updBusy||!_updMeta||!_updMeta.apkUrl)return;
+  const go=$('updGo');
+  const urls=[_updMeta.apkUrl,_updMeta.apkUrlRaw].filter(Boolean);
+  const giveUp=()=>{
+    _updBusy=false;go.disabled=false;go.textContent="重试更新";
+    toast("改用浏览器下载安装包");
+    try{window.location.href=urls[0]}catch(e){}
+  };
+  const fallback=i=>{if(i+1<urls.length)tryUrl(i+1);else giveUp()};
+  if(!window.Native||typeof Native.saveAndInstallApk!=="function"){giveUp();return}
+  _updBusy=true;go.disabled=true;
+  $('updProgWrap').style.display="flex";
+  $('updBar').style.width="0%";$('updPct').textContent="0%";
+  function tryUrl(i){
+    try{
+      const x=new XMLHttpRequest();
+      x.open("GET",urls[i]+"?t="+Date.now(),true);
+      x.responseType="blob";
+      x.onprogress=e=>{
+        if(e.lengthComputable){
+          const p=Math.min(100,Math.round(e.loaded/e.total*100));
+          $('updBar').style.width=p+"%";$('updPct').textContent=p+"%";
+          go.textContent="下载中 "+p+"%";
+        }
+      };
+      x.onerror=()=>fallback(i);
+      x.onload=()=>{
+        if(x.status!==200||!x.response){fallback(i);return}
+        $('updBar').style.width="100%";$('updPct').textContent="100%";
+        go.textContent="正在安装…";
+        const r=new FileReader();
+        r.onload=()=>{
+          try{
+            Native.saveAndInstallApk(String(r.result).split(",")[1]||"");
+            setTimeout(closeUpdModal,600);
+          }catch(e){fallback(i)}
+        };
+        r.onerror=()=>{_updBusy=false;go.disabled=false;go.textContent="重试更新";toast("安装包处理失败")};
+        r.readAsDataURL(x.response);
+      };
+      x.send();
+    }catch(e){fallback(i)}
+  }
+  tryUrl(0);
+}
+$('updGo').onclick=downloadUpdate;
+$('updLater').onclick=closeUpdModal;
+$('updMask').onclick=e=>{if(e.target===$('updMask'))closeUpdModal()};
 
 /* ===== 呼吸引导 ===== */
 let bRunning=false,bMode='478',bRaf=null,bStart=0,bCycle=0;
@@ -1133,6 +1263,7 @@ $('breathOverlay').onclick=e=>{if(e.target===$('breathOverlay')){stopBreath();cl
 
 /* 系统返回键：先关翻转层 / 弹层，再让原生退出 */
 window.__backPressed=function(){
+  if($('updMask').style.display==='flex'){closeUpdModal();return true}
   if(drag){cancelDrag();return true}
   if(flip){closeFlip(false);return true}
   const opens=document.querySelectorAll('.overlay.show');
@@ -1169,6 +1300,7 @@ $('pCover').src=DEFAULT_COVER;
   if(changed)saveMeta();
 })();
 renderTabs();renderGrid();renderTimerOpts();
+setTimeout(()=>{if(window.Native)checkUpdate(true)},1500);   /* 冷启动自动检查更新，发现新版弹窗 */
 </script>
 </body>
 </html>

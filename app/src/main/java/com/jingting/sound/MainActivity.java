@@ -544,6 +544,31 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> openPicker(true));
         }
         @JavascriptInterface public void pickImage() { pickImageFor(null); }
+        /** 接收前端下载好的 APK（base64），校验后调起系统安装器覆盖安装 */
+        @JavascriptInterface public void saveAndInstallApk(final String b64) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        byte[] data = Base64.decode(b64 == null ? "" : b64, Base64.DEFAULT);
+                        final File f = new File(getCacheDir(), "update.apk");
+                        try (FileOutputStream fos = new FileOutputStream(f)) { fos.write(data); }
+                        if (!isApkValid(f)) {
+                            f.delete();
+                            throw new java.io.IOException("安装包校验失败");
+                        }
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() { installApk(f); }
+                        });
+                    } catch (final Exception e) {
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                Toast.makeText(MainActivity.this, "安装失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    }
+                }
+            }).start();
+        }
         @JavascriptInterface public void deleteCustom(String id) {
             Intent stop = new Intent(MainActivity.this, PlayService.class);
             stop.setAction(PlayService.ACTION_STOP);
@@ -568,6 +593,26 @@ public class MainActivity extends Activity {
                 }
                 saveCustoms(keep);
             }
+        }
+    }
+
+    private boolean isApkValid(File f) {
+        if (f == null || f.length() < 1024) return false;
+        try (FileInputStream fis = new FileInputStream(f)) {
+            byte[] h = new byte[4];
+            int r = fis.read(h);
+            return r == 4 && h[0] == 0x50 && h[1] == 0x4B && h[2] == 0x03 && h[3] == 0x04;
+        } catch (Exception e) { return false; }
+    }
+
+    private void installApk(File apk) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(FileProviderLite.uriFor(apk), "application/vnd.android.package-archive");
+            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "安装失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 

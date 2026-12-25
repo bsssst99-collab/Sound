@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.jingting.sound"
-    android:versionCode="6"
-    android:versionName="2.3">
+    android:versionCode="7"
+    android:versionName="2.4">
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 仅用于 GitHub 检查更新与下载安装包；音频播放仍完全离线 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- 让系统不要隐藏 MIUI 相册 / 文件管理，便于直接调起本地选择器 -->
     <queries>
@@ -47,6 +50,12 @@
             <meta-data android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <provider
+            android:name=".FileProviderLite"
+            android:authorities="com.jingting.sound.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <service android:name=".PlayService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 

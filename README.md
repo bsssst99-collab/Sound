@@ -45,7 +45,7 @@
 - 桌面小部件：一键播放 篝火 / 雨声 / 溪流 / 海浪
 - 长按桌面图标快捷方式：直接播放篝火 / 雨声 / 溪流
 - 睡前呼吸引导：4-7-8 呼吸与箱式呼吸
-- 全程离线，未申请网络权限
+- 检查更新：冷启动自动检测 GitHub 上的新版本并弹窗，设置里也可手动检查；音频播放仍全程离线
 
 ## 技术栈
 
@@ -55,10 +55,11 @@
 | 容器 | `MainActivity`：`WebView` 加载 `file:///android_asset/app.html` + `@JavascriptInterface` 桥（`Native`） |
 | 播放 | `PlayService`：前台服务 + 双 `MediaPlayer` 交叉淡化 + 定时器 + `MediaSession` / 通知 + 音频焦点 |
 | 组件 | `SoundWidget` 桌面小部件、`res/xml/shortcuts.xml` 静态快捷方式 |
+| 更新 | `version.json`（GitHub raw + jsDelivr 双源）+ `FileProviderLite` 覆盖安装，规则与自律 OS 一致 |
 | 构建 | 无 Gradle，`build.sh` 直接调用 `aapt`、`javac`、`d8`、`zipalign`、`apksigner` |
 
 - 包名：`com.jingting.sound`
-- 版本：`2.3`（versionCode 6）
+- 版本：`2.4`（versionCode 7）
 - 最低系统：Android 7.0（API 24）；targetSdk 33
 - 字体：MiSans Heavy（Xiaomi，SIL OFL 1.1），见 `app/src/main/assets/fonts/`
 
@@ -69,9 +70,11 @@
 ├── app/src/main/
 │   ├── AndroidManifest.xml
 │   ├── java/com/jingting/sound/
-│   │   ├── MainActivity.java   # WebView 容器、JS Bridge、音频导入、封面处理
+│   │   ├── MainActivity.java   # WebView 容器、JS Bridge、音频导入、封面处理、更新包安装
 │   │   ├── PlayService.java    # 播放服务：淡化循环、定时、MediaSession、音频焦点
-│   │   └── SoundWidget.java    # 桌面小部件
+│   │   ├── SoundWidget.java    # 桌面小部件
+│   │   └── FileProviderLite.java # 向系统安装器提供更新包
+
 │   ├── assets/
 │   │   ├── app.html            # 全部界面与交互逻辑
 │   │   ├── audio/              # 9 段内置白噪音（mp3）
@@ -79,6 +82,8 @@
 │   │   └── default_cover.jpg   # 默认封面
 │   └── res/                    # 图标、通知剪影、小部件布局、字符串与主题
 ├── docs/screenshots/           # README 截图
+├── dist/                       # 各版本 APK（供更新下载）
+├── version.json                # 最新版本信息（发版时更新）
 ├── build.sh                    # 构建脚本
 ├── debug.keystore              # 调试签名（密码 android，仅用于可覆盖安装）
 └── .gitignore
@@ -107,6 +112,14 @@ adb install -r build/Sound.apk
 
 > 仓库内附带 `debug.keystore` 只是为了让每次构建的 APK 签名一致、可直接覆盖升级；正式分发请通过 `KEYSTORE` 使用自己的发布签名。
 
+## 发版与更新
+
+规则与自律 OS 一致，发版只需在 GitHub 上推送新 APK 和 `version.json`：
+
+1. `bash build.sh` 构建，把 APK 放到 `dist/Sound-v<版本>.apk` 并推送（需保持相同签名才能覆盖安装）。
+2. 更新根目录 `version.json` 的 `version`、`versionCode`、`apkUrl`、`apkUrlRaw`、`notes` 并推送。
+3. 客户端冷启动 1.5 秒后自动同时请求 `raw.githubusercontent.com` 与 `cdn.jsdelivr.net` 双源，取版本较新的；若高于内置 `APP_VERSION` 则弹窗，显示 `notes` 与下载进度，完成后交给原生校验并调起安装。设置里的「检查更新」可手动触发，无新版时提示已是最新版本。
+
 ## 权限与数据
 
 | 权限 | 用途 |
@@ -115,14 +128,20 @@ adb install -r build/Sound.apk
 | `POST_NOTIFICATIONS` | Android 13+ 显示播放通知与媒体卡片 |
 | `WAKE_LOCK` | 息屏持续播放 |
 | `VIBRATE` | 长按、拖动等触觉反馈 |
+| `INTERNET` | 仅用于检查更新与下载 APK；音频播放不联网 |
+| `REQUEST_INSTALL_PACKAGES` | 覆盖安装新版本 APK |
 
-无网络权限。应用数据全部保存在应用私有目录：
+应用数据全部保存在应用私有目录：
 
 - `SharedPreferences`：`jingting_pref`（音量、定时、卡片元数据与排序、自定义音频列表）、`sound_ui`（临时选择状态）
 - `files/custom/`：导入的自定义音频
 - `files/covers/`：封面图片（jpg）
 
 ## 更新日志
+
+### v2.4（versionCode 7）
+- 修复拖动卡片时其他卡片偶尔跳位/闪烁：FLIP 动画改为可取消的 Web Animations，重排前先结束旧动画并按当前视觉位置过渡；拖动期间按帧节流并避免因源卡片隐藏导致的反复插入
+- 设置中「关于 Sound」改为「检查更新」，按自律 OS 规则实现冷启动自动检测 GitHub 新版本、弹窗展示更新说明、进度条下载与覆盖安装
 
 ### v2.3（versionCode 6）
 - 所有分类都可添加音频，并归属到当前分类；新增「冥想」分组

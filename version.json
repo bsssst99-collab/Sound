@@ -1,0 +1,7 @@
+{
+  "version": "2.4",
+  "versionCode": 7,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/dist/Sound-v2.4.apk",
+  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/Sound/main/dist/Sound-v2.4.apk",
+  "notes": "v2.4：修复卡片拖动时其他卡片偶尔闪烁；设置中「关于 Sound」改为「检查更新」，支持冷启动自动检测 GitHub 新版本并弹窗覆盖安装。"
+}
