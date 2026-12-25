@@ -1,7 +1,7 @@
 {
-  "version": "2.6",
-  "versionCode": 9,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/dist/Sound-v2.6.apk",
-  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/Sound/main/dist/Sound-v2.6.apk",
-  "notes": "v2.6：修复点击播放时先闪灰色细描边；修复多选导入音频分类、取消选封面残留、音频焦点恢复覆盖暂停、删除补位动画过渡残留，并收紧更新包只读访问。"
+  "version": "2.7",
+  "versionCode": 10,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/dist/Sound-v2.7.apk",
+  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/Sound/main/dist/Sound-v2.7.apk",
+  "notes": "v2.7：检查更新无新版的幽灵弱通知移至屏幕下方；单击卡片立即有 300ms 缩放回弹反馈，再随播放出现描边，双击直接翻卡不受影响。"
 }

@@ -59,7 +59,7 @@
 | 构建 | 无 Gradle，`build.sh` 直接调用 `aapt`、`javac`、`d8`、`zipalign`、`apksigner` |
 
 - 包名：`com.jingting.sound`
-- 版本：`2.6`（versionCode 9）
+- 版本：`2.7`（versionCode 10）
 - 最低系统：Android 7.0（API 24）；targetSdk 33
 - 字体：MiSans Heavy（Xiaomi，SIL OFL 1.1），见 `app/src/main/assets/fonts/`
 
@@ -138,6 +138,10 @@ adb install -r build/Sound.apk
 - `files/covers/`：封面图片（jpg）
 
 ## 更新日志
+
+### v2.7（versionCode 10）
+- 检查更新无新版的 0.5s 幽灵弱通知移到屏幕下方（播放器上方），不再出现在上半屏
+- 单击卡片立即触发 300ms 轻微缩放回弹反馈，320ms 双击窗口结束后再执行播放并出现选中描边；双击时取消回弹与待执行播放，直接翻转卡片，正在播放的音频不受打断
 
 ### v2.6（versionCode 9）
 - 修复点击卡片播放时先闪出半透明灰色细描边、再逐渐变成 4px 近白色粗描边：移除卡片 `box-shadow` 淡入过渡，选中描边首帧即以完整 4px 呈现；长按浮起阴影过渡保留

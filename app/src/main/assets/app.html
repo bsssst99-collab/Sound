@@ -197,13 +197,14 @@ body.dragging #grid .wrap{transition:none!important}
   opacity:0;pointer-events:none;transition:.25s;z-index:99;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
 .toast .act{background:none;border:none;font:inherit;color:#7b3f8f;font-weight:900;cursor:pointer;padding:0}
-/* 幽灵弱通知：半透明轻提示，0.5s 一闪而过，不抢焦点 */
-.ghost-tip{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%) scale(.96);z-index:130;
+/* 幽灵弱通知：半透明轻提示，0.5s 一闪而过，位于屏幕下方播放器上方，不抢焦点 */
+.ghost-tip{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(8px) scale(.96);z-index:130;
   pointer-events:none;opacity:0;transition:opacity .12s ease,transform .12s ease;
   padding:7px 16px;border-radius:999px;background:rgba(24,24,28,.42);backdrop-filter:blur(8px);
   -webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);
   color:rgba(235,235,240,.72);font-size:12px;font-weight:900;letter-spacing:.2px;white-space:nowrap}
-.ghost-tip.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.ghost-tip.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
 .empty{text-align:center;color:var(--muted);font-size:13px;padding:56px 20px;line-height:1.9}
 
 /* ===== 版本更新弹窗（与自律 OS 规则一致） ===== */
@@ -309,7 +310,7 @@ body.dragging #grid .wrap{transition:none!important}
 
 <script>
 /* ===== 基础数据 ===== */
-const APP_VERSION="2.6";
+const APP_VERSION="2.7";
 /* 更新信息 JSON：与自律 OS 相同规则，raw 与 jsDelivr 双源同时拉取，取版本较新的 */
 const UPDATE_JSON_URL="https://raw.githubusercontent.com/bsssst99-collab/Sound/main/version.json";
 const UPDATE_JSON_URL_FB="https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/version.json";
@@ -536,6 +537,20 @@ function dragTipShow(k){
 /* ===== 单击/双击判定：320ms 窗口内不触碰播放服务，双击只翻卡，保证正在播放的音频不被打断 ===== */
 let drag=null,dragEndAt=0,pendingCat=null,pendingTap=null;
 function cancelPendingTap(){if(pendingTap){clearTimeout(pendingTap.t);pendingTap=null}}
+/* 点击瞬间给卡片一个 300ms 轻微缩放回弹，让单击立刻跟手；描边在窗口结束后随播放状态出现 */
+function cancelTapPop(w){
+  if(w&&w._tapAnim){try{w._tapAnim.cancel()}catch(e){}w._tapAnim=null}
+}
+function tapPop(w){
+  cancelTapPop(w);
+  if(!w||typeof w.animate!=='function')return;
+  const a=w.animate(
+    [{transform:'scale(1)'},{transform:'scale(.94)',offset:.34},{transform:'scale(1.02)',offset:.74},{transform:'scale(1)'}],
+    {duration:300,easing:'cubic-bezier(.22,1,.36,1)'}
+  );
+  w._tapAnim=a;
+  a.onfinish=()=>{if(w._tapAnim===a)w._tapAnim=null};
+}
 function visOn(id){return (state.playing||[]).includes(id)}
 function visPlaying(){return (state.playing||[]).slice()}
 
@@ -545,7 +560,7 @@ function bindGrid(){
     const setPlay=on=>{ if(on)Native.play(id,volOf(id),false); else Native.stop(id); };
     const startLong=e=>{
       if(flip||drag)return;
-      cancelPendingTap();
+      cancelPendingTap();cancelTapPop(w);
       w._longF=false;w._moved=false;
       const p=evPt(e);w._sx=p.x;w._sy=p.y;
       clearTimeout(w._lp);
@@ -562,19 +577,20 @@ function bindGrid(){
     w.addEventListener('mousemove',onMove);
     w.addEventListener('mouseup',cancelLong);
     w.addEventListener('mouseleave',cancelLong);
-    // 单击在 320ms 双击窗口结束后才真正播放/停止；窗口内收到第二击则取消播放，仅打开翻卡编辑
+    // 点击立即缩放回弹；320ms 双击窗口结束后才真正播放/停止并出现描边，窗口内收到第二击则取消播放，直接翻卡
     w.onclick=e=>{
       if(e.target.closest('.vol'))return;
       if(w._moved||w._longF||Date.now()-dragEndAt<350){w._moved=false;w._longF=false;return}
       const now=Date.now();
       if(now-(w._lastClick||0)<320){
-        cancelPendingTap();
+        cancelPendingTap();cancelTapPop(w);
         w._lastClick=0;
         openFlip(id);
       }else{
         w._lastClick=now;
         const on=!visOn(id);
         cancelPendingTap();
+        tapPop(w);
         pendingTap={id:id,on:on,t:setTimeout(()=>{
           pendingTap=null;
           if(flip||drag)return;
