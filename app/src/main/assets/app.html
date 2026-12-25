@@ -197,6 +197,13 @@ body.dragging #grid .wrap{transition:none!important}
   opacity:0;pointer-events:none;transition:.25s;z-index:99;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
 .toast .act{background:none;border:none;font:inherit;color:#7b3f8f;font-weight:900;cursor:pointer;padding:0}
+/* 幽灵弱通知：半透明轻提示，0.5s 一闪而过，不抢焦点 */
+.ghost-tip{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%) scale(.96);z-index:130;
+  pointer-events:none;opacity:0;transition:opacity .12s ease,transform .12s ease;
+  padding:7px 16px;border-radius:999px;background:rgba(24,24,28,.42);backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);
+  color:rgba(235,235,240,.72);font-size:12px;font-weight:900;letter-spacing:.2px;white-space:nowrap}
+.ghost-tip.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .empty{text-align:center;color:var(--muted);font-size:13px;padding:56px 20px;line-height:1.9}
 
 /* ===== 版本更新弹窗（与自律 OS 规则一致） ===== */
@@ -297,11 +304,12 @@ body.dragging #grid .wrap{transition:none!important}
 </div></div>
 
 <div class="toast" id="toast"></div>
+<div class="ghost-tip" id="ghostTip"></div>
 <div class="drag-tip" id="dragTip"></div>
 
 <script>
 /* ===== 基础数据 ===== */
-const APP_VERSION="2.4";
+const APP_VERSION="2.5";
 /* 更新信息 JSON：与自律 OS 相同规则，raw 与 jsDelivr 双源同时拉取，取版本较新的 */
 const UPDATE_JSON_URL="https://raw.githubusercontent.com/bsssst99-collab/Sound/main/version.json";
 const UPDATE_JSON_URL_FB="https://cdn.jsdelivr.net/gh/bsssst99-collab/Sound@main/version.json";
@@ -332,6 +340,12 @@ function toast(msg,opt){
     t.appendChild(b);
   }
   t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),(opt&&opt.dur)||1700);
+}
+function ghostTip(msg,ms){
+  const g=$('ghostTip');if(!g)return;
+  g.textContent=msg;
+  g.classList.add('show');clearTimeout(g._t);
+  g._t=setTimeout(()=>g.classList.remove('show'),ms||500);
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 /* 调用原生桥接：必须真正执行函数并取返回值（旧版只拿到了函数对象，导致重启后全部数据读不到） */
@@ -519,28 +533,11 @@ function dragTipShow(k){
   else el.classList.remove('show');
 }
 
-/* ===== 选中视觉锁：双击窗口内保持“点击前”的描边/播放条，避免闪动 ===== */
-let clickLock=null,drag=null,dragEndAt=0,pendingCat=null;
-function visOn(id){
-  if(clickLock&&clickLock.id===id&&Date.now()<clickLock.until)return clickLock.on;
-  return state.playing.includes(id);
-}
-function visPlaying(){
-  const arr=(state.playing||[]).slice();
-  if(clickLock&&Date.now()<clickLock.until){
-    // 从另一首切到新卡：播放条立即跟随新曲，不因双击锁而隐藏
-    if(clickLock.switch)return arr;
-    const i=arr.indexOf(clickLock.id);
-    if(clickLock.on){if(i<0)arr.unshift(clickLock.id)}
-    else if(i>=0)arr.splice(i,1);
-  }
-  return arr;
-}
-function clearClickLock(){if(clickLock){clearTimeout(clickLock.t);clickLock=null}}
-function setClickLock(id,on,ms,sw){
-  clearClickLock();
-  clickLock={id:id,on:on,switch:!!sw,until:Date.now()+ms,t:setTimeout(()=>{clickLock=null;syncCards();renderPlayer()},ms)};
-}
+/* ===== 单击/双击判定：320ms 窗口内不触碰播放服务，双击只翻卡，保证正在播放的音频不被打断 ===== */
+let drag=null,dragEndAt=0,pendingCat=null,pendingTap=null;
+function cancelPendingTap(){if(pendingTap){clearTimeout(pendingTap.t);pendingTap=null}}
+function visOn(id){return (state.playing||[]).includes(id)}
+function visPlaying(){return (state.playing||[]).slice()}
 
 function bindGrid(){
   $('grid').querySelectorAll('.wrap[data-id]').forEach(w=>{
@@ -548,6 +545,7 @@ function bindGrid(){
     const setPlay=on=>{ if(on)Native.play(id,volOf(id),false); else Native.stop(id); };
     const startLong=e=>{
       if(flip||drag)return;
+      cancelPendingTap();
       w._longF=false;w._moved=false;
       const p=evPt(e);w._sx=p.x;w._sy=p.y;
       clearTimeout(w._lp);
@@ -564,25 +562,24 @@ function bindGrid(){
     w.addEventListener('mousemove',onMove);
     w.addEventListener('mouseup',cancelLong);
     w.addEventListener('mouseleave',cancelLong);
-    // 单击立即出声；视觉（描边/播放条）在 320ms 双击窗口结束后才确认，双击则回滚且不闪
+    // 单击在 320ms 双击窗口结束后才真正播放/停止；窗口内收到第二击则取消播放，仅打开翻卡编辑
     w.onclick=e=>{
       if(e.target.closest('.vol'))return;
       if(w._moved||w._longF||Date.now()-dragEndAt<350){w._moved=false;w._longF=false;return}
       const now=Date.now();
       if(now-(w._lastClick||0)<320){
-        if(w._toggled){setPlay(w._prevPlay);w._toggled=false}
+        cancelPendingTap();
         w._lastClick=0;
-        setClickLock(id,w._prevPlay,800,w._switch);       // 回滚后的视觉状态，盖住中间态
-        syncCards();renderPlayer();
         openFlip(id);
       }else{
         w._lastClick=now;
-        w._prevPlay=visOn(id);
-        w._switch=(state.playing||[]).some(x=>x!==id);     // 是否从别的声音切过来
-        setPlay(!w._prevPlay);
-        w._toggled=true;
-        setClickLock(id,w._prevPlay,330,w._switch);       // 窗口内保持点击前外观，防闪
-        syncCards();renderPlayer();
+        const on=!visOn(id);
+        cancelPendingTap();
+        pendingTap={id:id,on:on,t:setTimeout(()=>{
+          pendingTap=null;
+          if(flip||drag)return;
+          setPlay(on);
+        },320)};
       }
       w._moved=false;
     };
@@ -849,6 +846,7 @@ function flushVolume(){
 /* ===== 双击翻转卡片：放大居中 + 翻背面 + 保存/粒子消散删除 ===== */
 let flip=null,flipSeq=0;
 function openFlip(id){
+  cancelPendingTap();
   if(flip)return;
   const s=allSounds().find(x=>x.id===id);if(!s)return;
   const src=$('grid').querySelector('.wrap[data-id="'+CSS.escape(id)+'"]');if(!src)return;
@@ -1172,7 +1170,7 @@ async function checkUpdate(silent){
   }catch(e){}
   if(!j||!j.version){if(!silent)toast("检查更新失败，请稍后再试");return}
   if(compareVer(j.version,APP_VERSION)>0)showUpdModal(j);
-  else if(!silent)toast("当前已是最新版本 v"+APP_VERSION);
+  else if(!silent)ghostTip("已是最新版本 v"+APP_VERSION,500);
 }
 /* XHR 实时进度下载 → base64 交给原生校验并调起安装；CDN 失败自动换 raw 源重试 */
 function downloadUpdate(){

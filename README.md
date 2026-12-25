@@ -59,7 +59,7 @@
 | 构建 | 无 Gradle，`build.sh` 直接调用 `aapt`、`javac`、`d8`、`zipalign`、`apksigner` |
 
 - 包名：`com.jingting.sound`
-- 版本：`2.4`（versionCode 7）
+- 版本：`2.5`（versionCode 8）
 - 最低系统：Android 7.0（API 24）；targetSdk 33
 - 字体：MiSans Heavy（Xiaomi，SIL OFL 1.1），见 `app/src/main/assets/fonts/`
 
@@ -138,6 +138,10 @@ adb install -r build/Sound.apk
 - `files/covers/`：封面图片（jpg）
 
 ## 更新日志
+
+### v2.5（versionCode 8）
+- 修复播放过程中双击任一卡片会打断当前播放：单击的播放/停止动作推迟到 320ms 双击判定窗口之后执行，双击只打开翻卡编辑，不触碰播放服务
+- 手动「检查更新」无新版本时改为 0.5 秒幽灵弱通知（半透明轻提示），有新版仍弹更新弹窗
 
 ### v2.4（versionCode 7）
 - 修复拖动卡片时其他卡片偶尔跳位/闪烁：FLIP 动画改为可取消的 Web Animations，重排前先结束旧动画并按当前视觉位置过渡；拖动期间按帧节流并避免因源卡片隐藏导致的反复插入
