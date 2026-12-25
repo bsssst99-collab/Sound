@@ -12,3 +12,6 @@ local.properties
 # 系统文件
 .DS_Store
 Thumbs.db
+
+# 分发用 APK（供检查更新下载）
+!dist/*.apk
