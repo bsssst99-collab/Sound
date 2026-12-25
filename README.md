@@ -59,7 +59,7 @@
 | 构建 | 无 Gradle，`build.sh` 直接调用 `aapt`、`javac`、`d8`、`zipalign`、`apksigner` |
 
 - 包名：`com.jingting.sound`
-- 版本：`2.8`（versionCode 11）
+- 版本：`2.9`（versionCode 12）
 - 最低系统：Android 7.0（API 24）；targetSdk 33
 - 字体：MiSans Heavy（Xiaomi，SIL OFL 1.1），见 `app/src/main/assets/fonts/`
 
@@ -138,6 +138,10 @@ adb install -r build/Sound.apk
 - `files/covers/`：封面图片（jpg）
 
 ## 更新日志
+
+### v2.9（versionCode 12）
+- 单击卡片的缩放回弹改为更克制的 `1 → 0.98 → 1`（300ms，ease-in-out）
+- 白色选中描边出现时机从点击后 320ms 提前到 280ms，双击判定窗口同步调整到 280ms，保证双击仍不打断当前播放
 
 ### v2.8（versionCode 11）
 - 冷启动自动检查更新从 1.5s 提速到 0.5s
